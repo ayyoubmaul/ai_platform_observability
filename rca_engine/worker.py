@@ -202,7 +202,7 @@ while True:
             "rca_jobs",
             bootstrap_servers="kafka:9092",
             value_deserializer=safe_json_deserializer,
-            auto_offset_reset="earliest",
+            auto_offset_reset="latest",
             group_id="rca_worker_group",
             enable_auto_commit=True,
         )

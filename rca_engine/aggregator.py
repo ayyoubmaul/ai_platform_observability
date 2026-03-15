@@ -27,6 +27,8 @@ while True:
             bootstrap_servers="kafka:9092",
             value_deserializer=safe_json_deserializer,
             auto_offset_reset="earliest",
+            group_id="rca_aggregator_group",
+            enable_auto_commit=True,
         )
 
         producer = KafkaProducer(
@@ -75,7 +77,8 @@ def flush_signature(sig):
         "events": events[:10],  # limit payload
     }
 
-    producer.send("rca_jobs", job)
+    future = producer.send("rca_jobs", job)
+    future.get(timeout=30)
 
     print(f"RCA JOB EMITTED → signature={sig} count={len(events)}")
 
@@ -102,10 +105,24 @@ while True:
 
             sig = generate_signature(event)
 
+            print(
+                "EVENT CONSUMED"
+                f" dag_id={event.get('dag_id')}"
+                f" task_id={event.get('task_id')}"
+                f" run_id={event.get('run_id')}"
+                f" try_number={event.get('try_number')}"
+                f" signature={sig}"
+            )
+
             buffer[sig].append(event)
 
             if sig not in first_seen:
                 first_seen[sig] = time.time()
+                print(
+                    f"WINDOW STARTED signature={sig} " f"first_seen={first_seen[sig]}"
+                )
+
+            print(f"BUFFERED signature={sig} count={len(buffer[sig])}")
 
     now = time.time()
     expired_signatures = [
